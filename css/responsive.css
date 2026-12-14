@@ -1,0 +1,85 @@
+/* =========================================================
+   AirWatch — responsive layout
+   Desktop first: each block below adapts the layout for a
+   smaller screen. Breakpoints: 1280 / 1024 / 900 / 640 / 420
+   ========================================================= */
+
+/* ---------- Large laptop (≤ 1280px) ---------- */
+@media (max-width: 1280px) {
+  .overview-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .card-hero { grid-column: 1 / -1; grid-row: auto; }
+  .refresh-meta { display: none; }
+}
+
+/* ---------- Small laptop / tablet landscape (≤ 1024px) ---------- */
+@media (max-width: 1024px) {
+  .map-layout { grid-template-columns: minmax(0, 1fr); }
+  .leaflet-host { height: 460px; }
+  .about-grid { grid-template-columns: minmax(0, 1fr); }
+  .btn-text { display: none; }          /* icon-only buttons in the top bar */
+  .btn { padding: 0 12px; }
+  .toolbar-actions .btn-text { display: inline; }
+}
+
+/* ---------- Tablet portrait: sidebar becomes a slide-in drawer (≤ 900px) ---------- */
+@media (max-width: 900px) {
+  .app { grid-template-columns: minmax(0, 1fr); }
+
+  .sidebar {
+    position: fixed; top: 0; left: 0; bottom: 0; width: min(280px, 84vw);
+    transform: translateX(-100%);
+    transition: transform var(--med) var(--ease);
+    box-shadow: var(--shadow-pop);
+    z-index: 200;
+  }
+  body.nav-open .sidebar { transform: translateX(0); }
+  body.nav-open { overflow: hidden; }
+
+  .sidebar-overlay {
+    display: block; position: fixed; inset: 0; z-index: 150;
+    background: rgba(2, 6, 14, 0.6); backdrop-filter: blur(2px);
+    animation: fadeIn var(--fast) ease;
+  }
+  @keyframes fadeIn { from { opacity: 0; } }
+
+  .app { background: none; }
+  .topbar .menu-btn { display: inline-grid; }
+  .topbar { padding: 10px 16px; gap: 10px; }
+  .content { padding: 20px 16px; }
+
+  .chart-grid { grid-template-columns: minmax(0, 1fr); }
+  .compare-summary { grid-template-columns: minmax(0, 1fr); gap: 10px; }
+  .field-search { flex: 1 1 100%; }
+  .toolbar-actions { margin-left: 0; flex-wrap: wrap; }
+}
+
+/* ---------- Phone (≤ 640px) ---------- */
+@media (max-width: 640px) {
+  :root { --gap: 14px; }
+  .view-title { font-size: 1.4rem; }
+  .topbar { flex-wrap: wrap; }
+  .search { order: 3; flex: 1 1 100%; max-width: none; }
+  .topbar-actions { gap: 8px; }
+  .switch-text { font-size: 0.75rem; }
+
+  .card { padding: 16px; }
+  .overview-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .card-hero { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+  .metric-value { font-size: 1.6rem; }
+
+  .chart-box { height: 240px; }
+  .chart-box-lg { height: 280px; }
+  .leaflet-host { height: 380px; }
+  .kv div { grid-template-columns: 105px 1fr; }
+
+  .alert { flex-direction: column; align-items: flex-start; }
+  .toasts { right: 12px; left: 12px; bottom: 12px; max-width: none; }
+}
+
+/* ---------- Very small phones (≤ 420px) ---------- */
+@media (max-width: 420px) {
+  .overview-grid { grid-template-columns: minmax(0, 1fr); }
+  .gauge-value { font-size: 2.6rem; }
+  .segmented { width: 100%; }
+  .segmented-btn { flex: 1; }
+}
