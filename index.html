@@ -1,0 +1,494 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="AirWatch is a global air-quality monitoring and pollution analytics platform that retrieves public air-quality data and provides interactive insights into pollution levels, pollutant concentrations, and environmental health indicators across cities.">
+  <meta name="theme-color" content="#070d1a">
+  <title>AirWatch — Global Air Quality Intelligence</title>
+
+  <link rel="icon" href="assets/images/favicon.svg" type="image/svg+xml">
+
+  <!-- Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+
+  <!-- Leaflet map styles (library CSS must load before our own CSS) -->
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css">
+
+  <!-- Our styles -->
+  <link rel="stylesheet" href="css/style.css">
+  <link rel="stylesheet" href="css/responsive.css">
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to content</a>
+  <div class="progress-bar" id="progress-bar" aria-hidden="true"></div>
+
+  <div class="app">
+    <!-- ================= SIDEBAR ================= -->
+    <aside class="sidebar" id="sidebar" aria-label="Sidebar">
+      <div class="brand">
+        <svg class="brand-mark" viewBox="0 0 40 40" aria-hidden="true">
+          <defs>
+            <linearGradient id="brandGrad" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0" stop-color="#22d3ee"/>
+              <stop offset="1" stop-color="#34d399"/>
+            </linearGradient>
+          </defs>
+          <circle cx="20" cy="20" r="18" fill="none" stroke="url(#brandGrad)" stroke-width="2.5" opacity=".35"/>
+          <path d="M9 17c4-4 8 4 12 0s8 4 10 1" fill="none" stroke="url(#brandGrad)" stroke-width="2.8" stroke-linecap="round"/>
+          <path d="M9 24c4-4 8 4 12 0s6 3 8 1" fill="none" stroke="url(#brandGrad)" stroke-width="2.8" stroke-linecap="round" opacity=".7"/>
+        </svg>
+        <div>
+          <p class="brand-name">AirWatch</p>
+          <p class="brand-tag">Air Quality Intelligence</p>
+        </div>
+      </div>
+
+      <nav class="nav" aria-label="Main navigation">
+        <a href="#overview" class="nav-link" data-section="overview">
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>
+          <span>Overview</span>
+        </a>
+        <a href="#analytics" class="nav-link" data-section="analytics">
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3v18h18"/><path d="M7 15l4-4 3 3 5-6"/></svg>
+          <span>Analytics</span>
+        </a>
+        <a href="#map" class="nav-link" data-section="map">
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s-7-6.2-7-11a7 7 0 0 1 14 0c0 4.8-7 11-7 11z"/><circle cx="12" cy="10" r="2.5"/></svg>
+          <span>Map</span>
+        </a>
+        <a href="#compare" class="nav-link" data-section="compare">
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 20V10"/><path d="M12 20V4"/><path d="M18 20v-7"/></svg>
+          <span>Compare Cities</span>
+        </a>
+        <a href="#about" class="nav-link" data-section="about">
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5"/><path d="M12 8h.01"/></svg>
+          <span>Data &amp; Sources</span>
+        </a>
+      </nav>
+
+      <div class="sidebar-footer">
+        <p class="sidebar-label">API status</p>
+        <ul class="api-status" id="api-status">
+          <li data-api="geocoding" data-state="idle"><span class="dot"></span>Geocoding API</li>
+          <li data-api="air" data-state="idle"><span class="dot"></span>Air Quality API</li>
+        </ul>
+        <p class="sidebar-note">
+          Data by <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo.com</a>
+          (CC BY 4.0) · Air quality from <a href="https://atmosphere.copernicus.eu/" target="_blank" rel="noopener">CAMS</a>
+        </p>
+      </div>
+    </aside>
+    <div class="sidebar-overlay" id="sidebar-overlay" hidden></div>
+
+    <!-- ================= MAIN AREA ================= -->
+    <div class="main-wrap">
+      <header class="topbar">
+        <button class="icon-btn menu-btn" id="menu-btn" type="button" aria-label="Open navigation" aria-expanded="false" aria-controls="sidebar">
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16"/><path d="M4 12h16"/><path d="M4 18h16"/></svg>
+        </button>
+
+        <!-- City search (logic in js/search.js) -->
+        <div class="search" id="city-search">
+          <svg class="icon search-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
+          <input id="city-search-input" class="search-input" type="search" placeholder="Search any city worldwide…"
+                 autocomplete="off" spellcheck="false" role="combobox" aria-autocomplete="list"
+                 aria-expanded="false" aria-controls="city-search-list" aria-label="Search for a city">
+          <ul class="search-list" id="city-search-list" role="listbox" hidden></ul>
+        </div>
+
+        <div class="topbar-actions">
+          <div class="refresh-meta">
+            <span class="refresh-label">Last fetched</span>
+            <span class="refresh-time" id="last-fetched">—</span>
+          </div>
+          <label class="switch" title="Refresh data automatically every 15 minutes">
+            <input type="checkbox" id="auto-refresh-toggle" checked>
+            <span class="switch-track" aria-hidden="true"></span>
+            <span class="switch-text">Auto <span class="mono" id="refresh-countdown"></span></span>
+          </label>
+          <button class="btn btn-ghost" id="refresh-btn" type="button" title="Refresh now">
+            <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.34-5.66"/><path d="M20 4v5h-5"/></svg>
+            <span class="btn-text">Refresh</span>
+          </button>
+          <button class="btn btn-primary" id="export-city-btn" type="button" title="Download hourly data for the selected city">
+            <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11"/><path d="M7 10l5 5 5-5"/><path d="M5 20h14"/></svg>
+            <span class="btn-text">Export CSV</span>
+          </button>
+        </div>
+      </header>
+
+      <main id="main" class="content" tabindex="-1">
+
+        <!-- ========== OVERVIEW ========== -->
+        <section id="overview" class="view" aria-labelledby="overview-title">
+          <div class="view-header">
+            <div>
+              <p class="eyebrow">Overview</p>
+              <h1 class="view-title" id="overview-title"><span id="city-name">Loading city…</span></h1>
+              <p class="subtitle" id="city-meta">Contacting the Geocoding API…</p>
+            </div>
+            <span class="badge badge-model" title="Air-quality values come from the CAMS atmospheric model via Open-Meteo. They are model estimates and forecasts, not readings from official monitoring stations.">
+              <span class="badge-dot"></span>Model estimate · CAMS
+            </span>
+          </div>
+
+          <div class="alert alert-error" id="overview-error" role="alert" hidden>
+            <div>
+              <p class="alert-title">Could not load data</p>
+              <p class="alert-text" id="overview-error-text"></p>
+            </div>
+            <button class="btn btn-ghost" id="retry-btn" type="button">Try again</button>
+          </div>
+
+          <div class="overview-grid">
+            <article class="card card-hero" aria-label="Current air quality index">
+              <div class="hero-gauge">
+                <svg class="gauge" viewBox="0 0 220 128" aria-hidden="true">
+                  <path class="gauge-track" d="M20 112 A90 90 0 0 1 200 112"/>
+                  <path class="gauge-arc" id="gauge-arc" d="M20 112 A90 90 0 0 1 200 112"/>
+                </svg>
+                <div class="gauge-readout">
+                  <span class="gauge-value skeleton-text" id="aqi-value">—</span>
+                  <span class="gauge-unit">US AQI</span>
+                </div>
+                <div class="gauge-scale" aria-hidden="true"><span>0</span><span>150</span><span>300+</span></div>
+              </div>
+
+              <div class="hero-body">
+                <span class="pill" id="aqi-category">—</span>
+                <p class="hero-advice" id="aqi-advice">Waiting for air-quality data…</p>
+                <dl class="hero-stats">
+                  <div><dt>European AQI</dt><dd id="eaqi-value">—</dd></div>
+                  <div><dt>Main pollutant</dt><dd id="dominant-pollutant">—</dd></div>
+                  <div><dt>Next 24 h range</dt><dd id="aqi-outlook">—</dd></div>
+                </dl>
+                <p class="data-note" id="aqi-updated">—</p>
+              </div>
+            </article>
+
+            <article class="card metric" data-pollutant="pm2_5">
+              <p class="metric-label"><span class="metric-dot dot-cyan"></span>PM2.5<span class="metric-name">Fine particles</span></p>
+              <p class="metric-value"><span class="skeleton-text js-value">—</span><span class="metric-unit js-unit">µg/m³</span></p>
+              <span class="pollutant-bar" aria-hidden="true"><span></span></span>
+              <p class="metric-sub js-sub">Waiting for data…</p>
+            </article>
+            <article class="card metric" data-pollutant="pm10">
+              <p class="metric-label"><span class="metric-dot dot-blue"></span>PM10<span class="metric-name">Coarse particles</span></p>
+              <p class="metric-value"><span class="skeleton-text js-value">—</span><span class="metric-unit js-unit">µg/m³</span></p>
+              <span class="pollutant-bar" aria-hidden="true"><span></span></span>
+              <p class="metric-sub js-sub">Waiting for data…</p>
+            </article>
+            <article class="card metric" data-pollutant="nitrogen_dioxide">
+              <p class="metric-label"><span class="metric-dot dot-violet"></span>NO₂<span class="metric-name">Nitrogen dioxide</span></p>
+              <p class="metric-value"><span class="skeleton-text js-value">—</span><span class="metric-unit js-unit">µg/m³</span></p>
+              <span class="pollutant-bar" aria-hidden="true"><span></span></span>
+              <p class="metric-sub js-sub">Waiting for data…</p>
+            </article>
+            <article class="card metric" data-pollutant="ozone">
+              <p class="metric-label"><span class="metric-dot dot-green"></span>O₃<span class="metric-name">Ozone</span></p>
+              <p class="metric-value"><span class="skeleton-text js-value">—</span><span class="metric-unit js-unit">µg/m³</span></p>
+              <span class="pollutant-bar" aria-hidden="true"><span></span></span>
+              <p class="metric-sub js-sub">Waiting for data…</p>
+            </article>
+            <article class="card metric" data-pollutant="sulphur_dioxide">
+              <p class="metric-label"><span class="metric-dot dot-amber"></span>SO₂<span class="metric-name">Sulphur dioxide</span></p>
+              <p class="metric-value"><span class="skeleton-text js-value">—</span><span class="metric-unit js-unit">µg/m³</span></p>
+              <span class="pollutant-bar" aria-hidden="true"><span></span></span>
+              <p class="metric-sub js-sub">Waiting for data…</p>
+            </article>
+            <article class="card metric" data-pollutant="carbon_monoxide">
+              <p class="metric-label"><span class="metric-dot dot-slate"></span>CO<span class="metric-name">Carbon monoxide</span></p>
+              <p class="metric-value"><span class="skeleton-text js-value">—</span><span class="metric-unit js-unit">µg/m³</span></p>
+              <span class="pollutant-bar" aria-hidden="true"><span></span></span>
+              <p class="metric-sub js-sub">Waiting for data…</p>
+            </article>
+          </div>
+          <p class="footnote">
+            Each bar compares the current hourly model value with the WHO 2021 guideline level (centre line = guideline).
+            Guidelines are 24-hour means (ozone: 8-hour), so this comparison is indicative only.
+          </p>
+        </section>
+
+        <!-- ========== ANALYTICS ========== -->
+        <section id="analytics" class="view" aria-labelledby="analytics-title" hidden>
+          <div class="view-header">
+            <div>
+              <p class="eyebrow">Analytics</p>
+              <h1 class="view-title" id="analytics-title">Air quality analytics · <span class="js-city-name">—</span></h1>
+              <p class="subtitle">Past 24 hours (model analysis) and next 24 hours (model forecast). Dashed line = forecast.</p>
+            </div>
+            <span class="badge badge-model"><span class="badge-dot"></span>Model estimate · CAMS</span>
+          </div>
+
+          <div class="chart-grid">
+            <article class="card chart-card chart-wide">
+              <div class="card-head">
+                <div>
+                  <h2 class="card-title">Hourly US AQI trend</h2>
+                  <p class="card-sub">Background bands show the US AQI categories</p>
+                </div>
+              </div>
+              <div class="chart-box chart-box-lg"><canvas id="aqi-trend-chart" aria-label="Hourly US AQI line chart" role="img"></canvas></div>
+            </article>
+
+            <article class="card chart-card">
+              <div class="card-head">
+                <div>
+                  <h2 class="card-title">AQI category distribution</h2>
+                  <p class="card-sub">Hours in each US AQI category (48-hour window)</p>
+                </div>
+              </div>
+              <div class="chart-box"><canvas id="aqi-category-chart" aria-label="Doughnut chart of hours per AQI category" role="img"></canvas></div>
+            </article>
+
+            <article class="card chart-card">
+              <div class="card-head">
+                <div>
+                  <h2 class="card-title">PM2.5 vs PM10</h2>
+                  <p class="card-sub">Particulate matter concentration, hourly</p>
+                </div>
+              </div>
+              <div class="chart-box"><canvas id="pm-chart" aria-label="PM2.5 and PM10 line chart" role="img"></canvas></div>
+            </article>
+
+            <article class="card chart-card chart-wide">
+              <div class="card-head">
+                <div>
+                  <h2 class="card-title">Pollutant concentrations (current hour)</h2>
+                  <p class="card-sub" id="pollutant-chart-sub">Percentage of WHO 2021 guideline level (indicative)</p>
+                </div>
+                <div class="segmented" role="group" aria-label="Pollutant chart mode">
+                  <button type="button" class="segmented-btn is-active" data-mode="who" aria-pressed="true">% of WHO guideline</button>
+                  <button type="button" class="segmented-btn" data-mode="raw" aria-pressed="false">µg/m³ (log scale)</button>
+                </div>
+              </div>
+              <div class="chart-box"><canvas id="pollutant-chart" aria-label="Pollutant concentration bar chart" role="img"></canvas></div>
+            </article>
+          </div>
+        </section>
+
+        <!-- ========== MAP ========== -->
+        <section id="map" class="view" aria-labelledby="map-title" hidden>
+          <div class="view-header">
+            <div>
+              <p class="eyebrow">Interactive map</p>
+              <h1 class="view-title" id="map-title">Location · <span class="js-city-name">—</span></h1>
+              <p class="subtitle">Markers show only values actually retrieved from the API: the selected city and the cities in your comparison list.</p>
+            </div>
+          </div>
+
+          <div class="map-layout">
+            <div class="card map-card">
+              <div id="leaflet-map" class="leaflet-host" role="region" aria-label="Interactive map"></div>
+            </div>
+            <aside class="card location-panel" aria-labelledby="location-panel-title">
+              <h2 class="card-title" id="location-panel-title">Selected location</h2>
+              <dl class="kv" id="location-details">
+                <div><dt>City</dt><dd>—</dd></div>
+              </dl>
+              <p class="footnote">
+                The <strong>model grid point</strong> is the coordinate the API actually used. CAMS global data has roughly 45 km resolution,
+                so one value represents a whole area, not a single street.
+              </p>
+            </aside>
+          </div>
+        </section>
+
+        <!-- ========== COMPARE ========== -->
+        <section id="compare" class="view" aria-labelledby="compare-title" hidden>
+          <div class="view-header">
+            <div>
+              <p class="eyebrow">City comparison</p>
+              <h1 class="view-title" id="compare-title">Compare cities</h1>
+              <p class="subtitle">Current values for every city, fetched live from the Air Quality API in one batched request.</p>
+            </div>
+            <span class="badge badge-model"><span class="badge-dot"></span>Model estimate · CAMS</span>
+          </div>
+
+          <div class="card toolbar">
+            <div class="field field-search">
+              <span class="field-label">Add city</span>
+            <div class="search search-compact" id="compare-search">
+              <svg class="icon search-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14"/><path d="M5 12h14"/></svg>
+              <input id="compare-search-input" class="search-input" type="search" placeholder="Add a city to compare…"
+                     autocomplete="off" spellcheck="false" role="combobox" aria-autocomplete="list"
+                     aria-expanded="false" aria-controls="compare-search-list" aria-label="Add a city to the comparison">
+              <ul class="search-list" id="compare-search-list" role="listbox" hidden></ul>
+            </div>
+            </div>
+            <label class="field">
+              <span class="field-label">Filter</span>
+              <input type="search" id="compare-filter" class="input" placeholder="City or country" autocomplete="off">
+            </label>
+            <label class="field">
+              <span class="field-label">Category</span>
+              <select id="compare-category" class="input">
+                <option value="all">All categories</option>
+              </select>
+            </label>
+            <label class="field">
+              <span class="field-label">Sort by</span>
+              <select id="compare-sort" class="input">
+                <option value="aqi-desc">AQI: highest first</option>
+                <option value="aqi-asc">AQI: lowest first</option>
+                <option value="pm25-desc">PM2.5: highest first</option>
+                <option value="name-asc">City name: A–Z</option>
+              </select>
+            </label>
+            <div class="toolbar-actions">
+              <button class="btn btn-ghost" id="compare-refresh-btn" type="button">
+                <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.34-5.66"/><path d="M20 4v5h-5"/></svg>
+                <span class="btn-text">Refresh</span>
+              </button>
+              <button class="btn btn-ghost" id="compare-reset-btn" type="button" title="Restore the six sample cities">Reset</button>
+              <button class="btn btn-primary" id="export-compare-btn" type="button">
+                <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11"/><path d="M7 10l5 5 5-5"/><path d="M5 20h14"/></svg>
+                <span class="btn-text">CSV</span>
+              </button>
+            </div>
+          </div>
+
+          <div class="compare-summary" id="compare-summary"></div>
+
+          <div class="compare-layout">
+            <article class="card table-card">
+              <div class="table-scroll">
+                <table class="data-table" id="compare-table">
+                  <caption class="sr-only">Air quality comparison between cities</caption>
+                  <thead>
+                    <tr>
+                      <th scope="col">#</th>
+                      <th scope="col">City</th>
+                      <th scope="col" class="num">US AQI</th>
+                      <th scope="col">Category</th>
+                      <th scope="col" class="num">PM2.5</th>
+                      <th scope="col" class="num">PM10</th>
+                      <th scope="col" class="num">NO₂</th>
+                      <th scope="col" class="num">O₃</th>
+                      <th scope="col">Model time (local)</th>
+                      <th scope="col"><span class="sr-only">Actions</span></th>
+                    </tr>
+                  </thead>
+                  <tbody id="compare-body"></tbody>
+                </table>
+              </div>
+              <div class="empty-state" id="compare-empty" hidden>
+                <svg class="icon empty-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 20V10"/><path d="M12 20V4"/><path d="M18 20v-7"/></svg>
+                <p class="empty-title" id="compare-empty-title">No cities to show</p>
+                <p class="empty-text" id="compare-empty-text">Add a city above, or press Reset to restore the sample cities.</p>
+              </div>
+              <p class="footnote">Pollutant concentrations in µg/m³. Times are each city's local time.</p>
+            </article>
+
+            <article class="card chart-card">
+              <div class="card-head">
+                <div>
+                  <h2 class="card-title">US AQI by city</h2>
+                  <p class="card-sub">Follows the current sort and filter</p>
+                </div>
+              </div>
+              <div class="chart-box chart-box-lg"><canvas id="comparison-chart" aria-label="Bar chart comparing AQI between cities" role="img"></canvas></div>
+            </article>
+          </div>
+        </section>
+
+        <!-- ========== ABOUT / DATA SOURCES ========== -->
+        <section id="about" class="view" aria-labelledby="about-title" hidden>
+          <div class="view-header">
+            <div>
+              <p class="eyebrow">Data &amp; sources</p>
+              <h1 class="view-title" id="about-title">How AirWatch gets its data</h1>
+              <p class="subtitle">AirWatch is a global air-quality monitoring and pollution analytics platform that retrieves public air-quality data and provides interactive insights into pollution levels, pollutant concentrations, and environmental health indicators across cities. Every number is requested live from a public API; nothing is hard-coded.</p>
+            </div>
+          </div>
+
+          <div class="about-grid">
+            <article class="card prose">
+              <h2 class="card-title">APIs used</h2>
+              <ol class="api-list">
+                <li>
+                  <strong>Open-Meteo Geocoding API</strong> — turns a city name into latitude, longitude, country and timezone.<br>
+                  <code>geocoding-api.open-meteo.com/v1/search</code> ·
+                  <a href="https://open-meteo.com/en/docs/geocoding-api" target="_blank" rel="noopener">Documentation</a>
+                </li>
+                <li>
+                  <strong>Open-Meteo Air Quality API</strong> — US AQI, European AQI and pollutant concentrations, current and hourly.<br>
+                  <code>air-quality-api.open-meteo.com/v1/air-quality</code> ·
+                  <a href="https://open-meteo.com/en/docs/air-quality-api" target="_blank" rel="noopener">Documentation</a>
+                </li>
+              </ol>
+
+              <h2 class="card-title">Important: these are model estimates</h2>
+              <p>
+                Air-quality values come from the Copernicus Atmosphere Monitoring Service (CAMS) atmospheric model, served by Open-Meteo.
+                They are <strong>model analyses and forecasts, not measurements from official monitoring stations</strong>.
+                The global CAMS model has a grid of about 0.4° (≈45 km) and is updated about every 12 hours, so values describe a wide area
+                and can differ from local station readings.
+              </p>
+
+              <h2 class="card-title">Refresh policy</h2>
+              <p>
+                AirWatch refreshes automatically every 15 minutes and pauses while the browser tab is hidden. The underlying model
+                changes far more slowly than that, so refreshing more often would only waste requests.
+                The free API allows non-commercial use with fewer than 10,000 calls per day.
+              </p>
+            </article>
+
+            <article class="card">
+              <h2 class="card-title">Variables and units</h2>
+              <div class="table-scroll">
+                <table class="data-table data-table-compact">
+                  <thead><tr><th scope="col">API variable</th><th scope="col">Meaning</th><th scope="col">Unit</th></tr></thead>
+                  <tbody>
+                    <tr><td><code>us_aqi</code></td><td>United States Air Quality Index (EPA scale)</td><td>index 0–500</td></tr>
+                    <tr><td><code>european_aqi</code></td><td>European Air Quality Index (EEA scale)</td><td>index 0–100+</td></tr>
+                    <tr><td><code>us_aqi_pm2_5</code> etc.</td><td>Per-pollutant AQI, used to find the main pollutant</td><td>index</td></tr>
+                    <tr><td><code>pm2_5</code></td><td>Particulate matter ≤ 2.5 µm</td><td>µg/m³</td></tr>
+                    <tr><td><code>pm10</code></td><td>Particulate matter ≤ 10 µm</td><td>µg/m³</td></tr>
+                    <tr><td><code>carbon_monoxide</code></td><td>Carbon monoxide (CO)</td><td>µg/m³</td></tr>
+                    <tr><td><code>nitrogen_dioxide</code></td><td>Nitrogen dioxide (NO₂)</td><td>µg/m³</td></tr>
+                    <tr><td><code>sulphur_dioxide</code></td><td>Sulphur dioxide (SO₂)</td><td>µg/m³</td></tr>
+                    <tr><td><code>ozone</code></td><td>Ozone (O₃)</td><td>µg/m³</td></tr>
+                  </tbody>
+                </table>
+              </div>
+              <p class="footnote">Units shown on the dashboard are read from each response's <code>current_units</code> / <code>hourly_units</code> object.</p>
+            </article>
+
+            <article class="card prose">
+              <h2 class="card-title">Attribution</h2>
+              <ul class="attribution-list">
+                <li><a href="https://open-meteo.com/" target="_blank" rel="noopener">Air-quality data by Open-Meteo.com</a>, licensed under <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>. Free API used for non-commercial, educational purposes.</li>
+                <li>Air-quality model data: <a href="https://atmosphere.copernicus.eu/" target="_blank" rel="noopener">Copernicus Atmosphere Monitoring Service (CAMS)</a>.</li>
+                <li>Map data © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a>.</li>
+                <li>Charts: <a href="https://www.chartjs.org/" target="_blank" rel="noopener">Chart.js</a> · Maps: <a href="https://leafletjs.com/" target="_blank" rel="noopener">Leaflet</a>.</li>
+                <li>Health guidance text follows the US EPA AirNow AQI category descriptions. Guideline levels: WHO Global Air Quality Guidelines (2021).</li>
+              </ul>
+            </article>
+          </div>
+        </section>
+
+        <footer class="app-footer">
+          <p>
+            AirWatch · <a href="https://open-meteo.com/" target="_blank" rel="noopener">Air-quality data by Open-Meteo.com</a> (CC BY 4.0) ·
+            CAMS model estimates · Map © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors
+          </p>
+        </footer>
+      </main>
+    </div>
+  </div>
+
+  <!-- Toast notifications appear here -->
+  <div class="toasts" id="toasts" aria-live="polite" aria-atomic="false"></div>
+
+  <!-- Libraries (classic scripts: they create the global Chart and L objects) -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js"></script>
+
+  <!-- Our application (ES module: it imports the other JS files) -->
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>
